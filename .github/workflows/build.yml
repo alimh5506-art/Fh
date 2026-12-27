@@ -21,8 +21,9 @@ jobs:
           cp main.dart app/lib/main.dart
           rm -rf app/test
           cd app
-          flutter pub add http path_provider video_player
+          flutter pub add http path_provider video_player shared_preferences
           sed -i 's|<application|<uses-permission android:name="android.permission.INTERNET"/>\n    <application|' android/app/src/main/AndroidManifest.xml
+          sed -i 's|android:label="[^"]*"|android:label="Anime Baz"|' android/app/src/main/AndroidManifest.xml
       - name: Build
         run: cd app && flutter build apk --release
       - uses: actions/upload-artifact@v4
