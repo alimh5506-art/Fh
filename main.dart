@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
@@ -42,12 +44,23 @@ Future<void> main() async {
       scaffoldBackgroundColor: Colors.black,
     ),
     builder: (_, child) => Directionality(textDirection: TextDirection.rtl, child: child!),
-    home: const Home(),
+    home: const Intro(),
   ));
 }
 
 Future<void> open(BuildContext c, Widget page) =>
-    Navigator.push(c, MaterialPageRoute(builder: (_) => page));
+    Navigator.push(c, PageRouteBuilder(
+      transitionDuration: const Duration(milliseconds: 450),
+      pageBuilder: (_, __, ___) => page,
+      transitionsBuilder: (_, a, __, child) => FadeTransition(
+        opacity: a,
+        child: SlideTransition(
+          position: Tween(begin: const Offset(0, .08), end: Offset.zero)
+              .animate(CurvedAnimation(parent: a, curve: Curves.easeOutCubic)),
+          child: child,
+        ),
+      ),
+    ));
 
 class Cover extends StatelessWidget {
   final Anime a;
@@ -67,6 +80,178 @@ class Cover extends StatelessWidget {
       );
 }
 
+// صفحه شروع: لوگو با جرقه‌های متحرک
+class Intro extends StatefulWidget {
+  const Intro({super.key});
+  @override
+  State<Intro> createState() => _IntroState();
+}
+
+class _IntroState extends State<Intro> with SingleTickerProviderStateMixin {
+  late final c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2600));
+
+  @override
+  void initState() {
+    super.initState();
+    c.forward().then((_) {
+      if (!mounted) return;
+      Navigator.pushReplacement(context, PageRouteBuilder(
+        transitionDuration: const Duration(milliseconds: 600),
+        pageBuilder: (_, __, ___) => const Home(),
+        transitionsBuilder: (_, a, __, w) => FadeTransition(opacity: a, child: w),
+      ));
+    });
+  }
+
+  @override
+  void dispose() {
+    c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: AnimatedBuilder(
+          animation: c,
+          builder: (_, __) {
+            final pop = Curves.elasticOut.transform((c.value / .7).clamp(0.0, 1.0));
+            return CustomPaint(
+              painter: Sparks(c.value),
+              child: Center(
+                child: Transform.scale(
+                  scale: pop,
+                  child: const Text('ANIME BAZ', textDirection: TextDirection.ltr,
+                      style: TextStyle(fontSize: 46, fontWeight: FontWeight.w900,
+                          fontStyle: FontStyle.italic, color: Colors.white,
+                          shadows: [Shadow(color: red, blurRadius: 30), Shadow(color: red, offset: Offset(4, 4))])),
+                ),
+              ),
+            );
+          },
+        ),
+      );
+}
+
+class Sparks extends CustomPainter {
+  final double t;
+  Sparks(this.t);
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rnd = Random(7);
+    final center = size.center(Offset.zero);
+    for (var i = 0; i < 90; i++) {
+      final angle = rnd.nextDouble() * 2 * pi;
+      final d = (t * 1.6 + rnd.nextDouble()) % 1;
+      final dir = Offset(cos(angle), sin(angle));
+      canvas.drawLine(
+          center + dir * (60 + d * size.height * .6),
+          center + dir * (60 + d * size.height * .6 + 8 + d * 40),
+          Paint()
+            ..color = (i % 4 == 0 ? Colors.white : red).withOpacity(1 - d)
+            ..strokeWidth = 2);
+    }
+  }
+
+  @override
+  bool shouldRepaint(Sparks old) => old.t != t;
+}
+
+// ورود نرم کارت‌ها
+class Appear extends StatelessWidget {
+  final int i;
+  final Widget child;
+  const Appear(this.i, this.child, {super.key});
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: Duration(milliseconds: 400 + i * 130),
+        curve: Curves.easeOutBack,
+        child: child,
+        builder: (_, v, w) => Opacity(
+            opacity: v.clamp(0.0, 1.0),
+            child: Transform.translate(offset: Offset(0, 40 * (1 - v)), child: w)),
+      );
+}
+
+// کارت با افکت فشردن
+class Tile extends StatefulWidget {
+  final Anime a;
+  final String tag;
+  final VoidCallback onTap;
+  const Tile(this.a, this.tag, this.onTap, {super.key});
+  @override
+  State<Tile> createState() => _TileState();
+}
+
+class _TileState extends State<Tile> {
+  bool down = false;
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTapDown: (_) => setState(() => down = true),
+        onTapCancel: () => setState(() => down = false),
+        onTapUp: (_) => setState(() => down = false),
+        onTap: widget.onTap,
+        child: AnimatedScale(
+          scale: down ? .92 : 1,
+          duration: const Duration(milliseconds: 120),
+          child: Hero(tag: widget.tag,
+              child: Material(type: MaterialType.transparency, child: Cover(widget.a))),
+        ),
+      );
+}
+
+// بنر چرخان
+class Banners extends StatefulWidget {
+  final void Function(Anime) onTap;
+  const Banners(this.onTap, {super.key});
+  @override
+  State<Banners> createState() => _BannersState();
+}
+
+class _BannersState extends State<Banners> {
+  final page = PageController(viewportFraction: .88, initialPage: 400);
+  late final Timer timer;
+
+  @override
+  void initState() {
+    super.initState();
+    timer = Timer.periodic(const Duration(seconds: 3), (_) {
+      if (page.hasClients) {
+        page.nextPage(duration: const Duration(milliseconds: 800), curve: Curves.easeInOutCubic);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    timer.cancel();
+    page.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        height: 230,
+        child: PageView.builder(
+          controller: page,
+          itemBuilder: (_, i) {
+            final a = animes[i % animes.length];
+            return AnimatedBuilder(
+              animation: page,
+              child: GestureDetector(
+                onTap: () => widget.onTap(a),
+                child: Padding(padding: const EdgeInsets.all(8), child: Cover(a, size: 32)),
+              ),
+              builder: (_, w) {
+                final off = page.position.haveDimensions ? (page.page! - i).abs() : 0.0;
+                return Transform.scale(scale: (1 - off * .15).clamp(.8, 1.0), child: w);
+              },
+            );
+          },
+        ),
+      );
+}
+
 class Home extends StatefulWidget {
   const Home({super.key});
   @override
@@ -77,8 +262,8 @@ class _HomeState extends State<Home> {
   int tab = 0;
   String query = '', genre = 'همه';
 
-  Future<void> show(Anime a) async {
-    await open(context, Details(a));
+  Future<void> show(Anime a, [String tag = 'banner']) async {
+    await open(context, Details(a, tag));
     setState(() {});
   }
 
@@ -90,19 +275,39 @@ class _HomeState extends State<Home> {
           crossAxisCount: 2, childAspectRatio: .7,
           mainAxisSpacing: 12, crossAxisSpacing: 12,
           padding: const EdgeInsets.all(12),
-          children: [for (final a in list) GestureDetector(onTap: () => show(a), child: Cover(a))],
+          children: [
+            for (var i = 0; i < list.length; i++)
+              Appear(i, Tile(list[i], 'grid_${list[i].id}', () => show(list[i], 'grid_${list[i].id}'))),
+          ],
         );
+
+  Widget row(String title, List<Anime> list) =>
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+          child: Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+        ),
+        SizedBox(
+          height: 220,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            children: [
+              for (var i = 0; i < list.length; i++)
+                Appear(i, Container(width: 150, margin: const EdgeInsets.all(6),
+                    child: Tile(list[i], '${title}_${list[i].id}',
+                        () => show(list[i], '${title}_${list[i].id}')))),
+            ],
+          ),
+        ),
+      ]);
 
   Widget home() {
     final list = animes
         .where((a) => (genre == 'همه' || a.genre == genre) && a.title.contains(query))
         .toList();
     return ListView(children: [
-      GestureDetector(
-        onTap: () => show(animes.first),
-        child: Container(height: 220, margin: const EdgeInsets.all(12),
-            child: Cover(animes.first, size: 32)),
-      ),
+      Banners(show),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12),
         child: TextField(
@@ -120,7 +325,12 @@ class _HomeState extends State<Home> {
                 onSelected: (_) => setState(() => genre = g)),
         ]),
       ),
-      grid(list, 'چیزی پیدا نشد؛ نام دیگری بنویس.'),
+      if (query.isEmpty && genre == 'همه') ...[
+        row('پیشنهادهای امروز', animes),
+        row('تازه‌ها', animes.reversed.toList()),
+        row('دنیای اکشن', animes.where((a) => a.genre == 'اکشن').toList()),
+      ] else
+        grid(list, 'چیزی پیدا نشد؛ نام دیگری بنویس.'),
     ]);
   }
 
@@ -154,13 +364,16 @@ class _HomeState extends State<Home> {
           title: const Text('Anime Baz', textDirection: TextDirection.ltr,
               style: TextStyle(color: red, fontSize: 28, fontWeight: FontWeight.w900)),
         ),
-        body: tab == 0
+        body: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 350),
+          child: KeyedSubtree(key: ValueKey(tab), child: tab == 0
             ? home()
             : tab == 1
                 ? SingleChildScrollView(child: grid(
                     animes.where((a) => favs.contains(a.id)).toList(),
                     'با زدن قلب، انیمه را اینجا نگه دار.'))
-                : downloads(),
+                : downloads()),
+        ),
         bottomNavigationBar: NavigationBar(
           selectedIndex: tab,
           indicatorColor: red,
@@ -176,7 +389,8 @@ class _HomeState extends State<Home> {
 
 class Details extends StatefulWidget {
   final Anime a;
-  const Details(this.a, {super.key});
+  final String tag;
+  const Details(this.a, this.tag, {super.key});
   @override
   State<Details> createState() => _DetailsState();
 }
@@ -190,7 +404,13 @@ class _DetailsState extends State<Details> {
     return Scaffold(
       appBar: AppBar(actions: [
         IconButton(
-          icon: Icon(fav ? Icons.favorite : Icons.favorite_border, color: red),
+          icon: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 500),
+            transitionBuilder: (w, v) => ScaleTransition(
+                scale: CurvedAnimation(parent: v, curve: Curves.elasticOut), child: w),
+            child: Icon(fav ? Icons.favorite : Icons.favorite_border,
+                key: ValueKey(fav), color: red, size: 30),
+          ),
           onPressed: () async {
             final list = favs;
             fav ? list.remove(a.id) : list.add(a.id);
@@ -200,7 +420,8 @@ class _DetailsState extends State<Details> {
         ),
       ]),
       body: ListView(padding: const EdgeInsets.all(12), children: [
-        SizedBox(height: 240, child: Cover(a, size: 32)),
+        SizedBox(height: 240, child: Hero(tag: widget.tag,
+            child: Material(type: MaterialType.transparency, child: Cover(a, size: 32)))),
         const SizedBox(height: 12),
         Text('${a.genre}\n${a.about}', style: const TextStyle(height: 1.8)),
         const SizedBox(height: 12),
@@ -210,11 +431,11 @@ class _DetailsState extends State<Details> {
                 selectedColor: red, onSelected: (_) => setState(() => season = s)),
         ]),
         for (var e = 1; e <= a.seasons[season]; e++)
-          Card(child: ListTile(
+          Appear(e, Card(child: ListTile(
             leading: const Icon(Icons.play_circle_fill, color: red, size: 40),
             title: Text('قسمت $e'),
             onTap: () => open(context, Player(a, season, e)),
-          )),
+          ))),
       ]),
     );
   }
