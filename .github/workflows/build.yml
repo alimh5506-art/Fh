@@ -26,6 +26,8 @@ jobs:
           sed -i 's|android:label="[^"]*"|android:label="Anime Baz"|' android/app/src/main/AndroidManifest.xml
       - name: App icon
         run: |
+          sudo apt-get update
+          sudo apt-get install -y imagemagick
           for s in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
             convert icon.png -resize ${s#*:}x${s#*:} app/android/app/src/main/res/mipmap-${s%:*}/ic_launcher.png
           done
