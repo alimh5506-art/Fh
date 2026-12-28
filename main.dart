@@ -24,7 +24,16 @@ const animes = [
   Anime('2', 'شب ستاره‌ها', 'فانتزی', 'دختری که هر شب به دنیای دیگری سفر می‌کند.', [5], Color(0xFF4A148C)),
   Anime('3', 'مدرسه خنده', 'کمدی', 'کلاسی که هیچ روز آرامی ندارد.', [6], Color(0xFFE65100)),
   Anime('4', 'آخرین شهر', 'اکشن', 'آخرین بازماندگان از شهرشان دفاع می‌کنند.', [3], Color(0xFF37474F)),
+  Anime('5', 'پل آسمان', 'فانتزی', 'سفری سینمایی بر فراز ابرها.', [1], Color(0xFF0D47A1)),
+  Anime('6', 'اژدهای سبز', 'اکشن', 'نگهبان جوان و اژدهایش.', [8], Color(0xFF1B5E20)),
 ];
+
+// امتیاز، سال و نوع هر اثر
+const meta = {
+  '1': (8.1, 1405, 'سریالی'), '2': (7.9, 1404, 'سریالی'), '3': (7.3, 1403, 'سریالی'),
+  '4': (7.6, 1405, 'سینمایی'), '5': (8.0, 1402, 'سینمایی'), '6': (7.2, 1405, 'انیمیشن'),
+};
+bool flag(String k) => prefs.getBool(k) ?? true;
 
 late SharedPreferences prefs;
 late Directory dir;
@@ -67,17 +76,30 @@ class Cover extends StatelessWidget {
   final double size;
   const Cover(this.a, {super.key, this.size = 18});
   @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(12),
-        alignment: Alignment.bottomRight,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(16),
-          gradient: LinearGradient(
-              begin: Alignment.topLeft, end: Alignment.bottomRight,
-              colors: [a.color, Colors.black]),
-        ),
-        child: Text(a.title, style: TextStyle(fontSize: size, fontWeight: FontWeight.w900)),
-      );
+  Widget build(BuildContext context) {
+    final (score, year, _) = meta[a.id]!;
+    Widget badge(String t) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+          decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(8)),
+          child: Text(t, style: const TextStyle(fontSize: 12, color: Colors.white)),
+        );
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        gradient: LinearGradient(
+            begin: Alignment.topLeft, end: Alignment.bottomRight,
+            colors: [a.color, Colors.black]),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        badge('★ $score'),
+        const Spacer(),
+        Text(a.title, maxLines: 1, style: TextStyle(fontSize: size, fontWeight: FontWeight.w900)),
+        Text('${a.seasons.fold<int>(0, (x, y) => x + y)} قسمت  •  $year',
+            style: const TextStyle(fontSize: 12, color: Colors.white70)),
+      ]),
+    );
+  }
 }
 
 // صفحه شروع: لوگو با جرقه‌های متحرک
@@ -259,8 +281,8 @@ class Home extends StatefulWidget {
 }
 
 class _HomeState extends State<Home> {
-  int tab = 0;
-  String query = '', genre = 'همه';
+  int tab = 2;
+  String query = '', genre = 'همه', type = 'همه';
 
   Future<void> show(Anime a, [String tag = 'banner']) async {
     await open(context, Details(a, tag));
@@ -303,34 +325,13 @@ class _HomeState extends State<Home> {
       ]);
 
   Widget home() {
-    final list = animes
-        .where((a) => (genre == 'همه' || a.genre == genre) && a.title.contains(query))
-        .toList();
     return ListView(children: [
       Banners(show),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: TextField(
-          decoration: InputDecoration(
-              hintText: 'دنبال چه انیمه‌ای هستی؟', prefixIcon: const Icon(Icons.search),
-              filled: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(30))),
-          onChanged: (v) => setState(() => query = v),
-        ),
-      ),
-      Padding(
-        padding: const EdgeInsets.all(12),
-        child: Wrap(spacing: 8, children: [
-          for (final g in ['همه', ...{for (final a in animes) a.genre}])
-            ChoiceChip(label: Text(g), selected: g == genre, selectedColor: red,
-                onSelected: (_) => setState(() => genre = g)),
-        ]),
-      ),
-      if (query.isEmpty && genre == 'همه') ...[
         row('پیشنهادهای امروز', animes),
         row('تازه‌ها', animes.reversed.toList()),
-        row('دنیای اکشن', animes.where((a) => a.genre == 'اکشن').toList()),
-      ] else
-        grid(list, 'چیزی پیدا نشد؛ نام دیگری بنویس.'),
+        for (final t in ['سریالی', 'سینمایی', 'انیمیشن'])
+          row('آخرین آثار $t', animes.where((a) => meta[a.id]!.$3 == t).toList()),
+        row('بیشترین امتیاز', [...animes]..sort((x, y) => meta[y.id]!.$1.compareTo(meta[x.id]!.$1))),
     ]);
   }
 
@@ -357,31 +358,145 @@ class _HomeState extends State<Home> {
     ]);
   }
 
+  Widget chips(List<String> all, String now, void Function(String) pick) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        child: Wrap(spacing: 8, children: [
+          for (final g in all)
+            ChoiceChip(label: Text(g), selected: g == now, selectedColor: red,
+                onSelected: (_) => setState(() => pick(g))),
+        ]),
+      );
+
+  Widget search() => ListView(children: [
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: TextFormField(
+            initialValue: query,
+            decoration: InputDecoration(
+                hintText: 'نام انیمه را بنویس…', prefixIcon: const Icon(Icons.search),
+                filled: true, border: OutlineInputBorder(borderRadius: BorderRadius.circular(30))),
+            onChanged: (v) => setState(() => query = v),
+          ),
+        ),
+        chips(['همه', ...{for (final a in animes) a.genre}], genre, (v) => genre = v),
+        chips(['همه', 'سریالی', 'سینمایی', 'انیمیشن'], type, (v) => type = v),
+        grid(animes.where((a) =>
+            a.title.contains(query) &&
+            (genre == 'همه' || a.genre == genre) &&
+            (type == 'همه' || meta[a.id]!.$3 == type)).toList(), 'چیزی پیدا نشد.'),
+      ]);
+
+  Widget history() {
+    final h = prefs.getStringList('hist') ?? [];
+    if (h.isEmpty) return const Center(child: Text('هنوز چیزی تماشا نکرده‌ای.'));
+    return ListView(children: [
+      for (final key in h)
+        for (final p in [key.split('_')])
+          for (final a in animes.where((a) => a.id == p[0]))
+            ListTile(
+              leading: const Icon(Icons.history, color: red),
+              title: Text(a.title),
+              subtitle: Text('فصل ${int.parse(p[1]) + 1}، قسمت ${p[2]}'),
+              onTap: () => open(context, Player(a, int.parse(p[1]), int.parse(p[2]))),
+            ),
+    ]);
+  }
+
+  Widget myList() => DefaultTabController(
+        length: 3,
+        child: Column(children: [
+          const TabBar(tabs: [Tab(text: 'علاقه‌مندی'), Tab(text: 'تاریخچه'), Tab(text: 'دانلودها')]),
+          Expanded(child: TabBarView(children: [
+            SingleChildScrollView(child: grid(
+                animes.where((a) => favs.contains(a.id)).toList(), 'با زدن قلب اضافه کن.')),
+            history(),
+            downloads(),
+          ])),
+        ]),
+      );
+
+  Widget profile() {
+    final name = prefs.getString('name') ?? 'کاربر مهمان';
+    return ListView(children: [
+      Container(
+        color: red,
+        padding: const EdgeInsets.all(32),
+        child: Column(children: [
+          const CircleAvatar(radius: 48, backgroundColor: Colors.black,
+              child: Icon(Icons.person, size: 56, color: Colors.white)),
+          const SizedBox(height: 12),
+          Text(name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+        ]),
+      ),
+      Padding(
+        padding: const EdgeInsets.all(16),
+        child: TextFormField(
+          initialValue: prefs.getString('name'),
+          decoration: const InputDecoration(labelText: 'ویرایش نام (بعد دکمه تأیید کیبورد)'),
+          onFieldSubmitted: (v) async {
+            await prefs.setString('name', v);
+            if (mounted) setState(() {});
+          },
+        ),
+      ),
+      ListTile(leading: const Icon(Icons.favorite), title: const Text('لیست‌های من'),
+          onTap: () => setState(() => tab = 3)),
+    ]);
+  }
+
+  Widget settings() => ListView(children: [
+        for (final (k, label) in [('autoplay', 'پخش خودکار'), ('resume', 'ادامه از جای قبلی')])
+          SwitchListTile(
+            title: Text(label),
+            value: flag(k),
+            onChanged: (v) async {
+              await prefs.setBool(k, v);
+              if (mounted) setState(() {});
+            },
+          ),
+        ListTile(
+          leading: const Icon(Icons.delete_sweep),
+          title: const Text('پاک کردن تاریخچه'),
+          onTap: () async {
+            await prefs.remove('hist');
+            if (mounted) {
+              ScaffoldMessenger.of(context)
+                  .showSnackBar(const SnackBar(content: Text('تاریخچه پاک شد.')));
+            }
+          },
+        ),
+      ]);
+
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
           backgroundColor: Colors.black,
+          centerTitle: true,
           title: const Text('Anime Baz', textDirection: TextDirection.ltr,
               style: TextStyle(color: red, fontSize: 28, fontWeight: FontWeight.w900)),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.notifications_none),
+              onPressed: () => ScaffoldMessenger.of(context)
+                  .showSnackBar(const SnackBar(content: Text('اعلان تازه‌ای نداری.'))),
+            ),
+          ],
         ),
         body: AnimatedSwitcher(
           duration: const Duration(milliseconds: 350),
-          child: KeyedSubtree(key: ValueKey(tab), child: tab == 0
-            ? home()
-            : tab == 1
-                ? SingleChildScrollView(child: grid(
-                    animes.where((a) => favs.contains(a.id)).toList(),
-                    'با زدن قلب، انیمه را اینجا نگه دار.'))
-                : downloads()),
+          child: KeyedSubtree(key: ValueKey(tab),
+              child: [profile, search, home, myList, settings][tab]()),
         ),
         bottomNavigationBar: NavigationBar(
           selectedIndex: tab,
           indicatorColor: red,
           onDestinationSelected: (i) => setState(() => tab = i),
           destinations: const [
-            NavigationDestination(icon: Icon(Icons.home), label: 'خانه'),
-            NavigationDestination(icon: Icon(Icons.favorite), label: 'علاقه‌مندی'),
-            NavigationDestination(icon: Icon(Icons.download), label: 'دانلودها'),
+            NavigationDestination(icon: Icon(Icons.account_circle_outlined), label: 'پروفایل'),
+            NavigationDestination(icon: Icon(Icons.explore_outlined), label: 'جستجو'),
+            NavigationDestination(icon: Icon(Icons.home_outlined), label: 'خانه'),
+            NavigationDestination(icon: Icon(Icons.favorite_border), label: 'لیست من'),
+            NavigationDestination(icon: Icon(Icons.settings_outlined), label: 'تنظیمات'),
           ],
         ),
       );
@@ -469,12 +584,17 @@ class _PlayerState extends State<Player> {
       await c.initialize();
       // ادامه از جای قبلی
       final last = prefs.getInt(key) ?? 0;
-      if (last < c.value.duration.inSeconds - 2) await c.seekTo(Duration(seconds: last));
+      if (flag('resume') && last < c.value.duration.inSeconds - 2) {
+        await c.seekTo(Duration(seconds: last));
+      }
+      final h = prefs.getStringList('hist') ?? [];
+      h..remove(key)..insert(0, key);
+      await prefs.setStringList('hist', h);
       c.addListener(() {
         final now = c.value.position.inSeconds;
         if (now != saved) prefs.setInt(key, saved = now);
       });
-      await c.play();
+      if (flag('autoplay')) await c.play();
     } catch (_) {
       failed = true;
     }
