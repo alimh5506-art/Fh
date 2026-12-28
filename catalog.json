@@ -4,13 +4,25 @@
     "genre": "اکشن",
     "score": "8.5",
     "color": "#D50000",
-    "video": "https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4"
+    "seasons": [
+      [
+        "https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4",
+        "https://flutter.github.io/assets-for-api-docs/assets/videos/butterfly.mp4"
+      ],
+      [
+        "https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4"
+      ]
+    ]
   },
   {
     "name": "اثر دوم من",
     "genre": "کمدی",
     "score": "7.8",
     "color": "#1565C0",
-    "video": "https://flutter.github.io/assets-for-api-docs/assets/videos/butterfly.mp4"
+    "seasons": [
+      [
+        "https://flutter.github.io/assets-for-api-docs/assets/videos/butterfly.mp4"
+      ]
+    ]
   }
 ]
