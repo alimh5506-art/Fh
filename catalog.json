@@ -4,6 +4,16 @@
     "genre": "اکشن",
     "score": "8.5",
     "color": "#D50000",
+    "poster": "",
+    "story": "اینجا خلاصه داستان انیمه را بنویس؛ در صفحه جزئیات و هیروی خانه نشان داده می‌شود.",
+    "year": "2026",
+    "day": 0,
+    "cast": [
+      {
+        "name": "نام شخصیت",
+        "role": "قهرمان اصلی"
+      }
+    ],
     "seasons": [
       [
         "https://flutter.github.io/assets-for-api-docs/assets/videos/bee.mp4",
@@ -19,9 +29,17 @@
     "genre": "کمدی",
     "score": "7.8",
     "color": "#1565C0",
+    "poster": "",
+    "story": "اینجا خلاصه داستان انیمه دوم را بنویس.",
+    "year": "2026",
+    "day": 3,
+    "cast": [],
     "seasons": [
       [
-        "https://flutter.github.io/assets-for-api-docs/assets/videos/butterfly.mp4"
+        {
+          "480p": "https://flutter.github.io/assets-for-api-docs/assets/videos/butterfly.mp4",
+          "720p": "https://flutter.github.io/assets-for-api-docs/assets/videos/butterfly.mp4"
+        }
       ]
     ]
   }
